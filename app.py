@@ -1,27 +1,18 @@
+"""Điểm vào của ứng dụng Streamlit đa trang.
+
+Chạy:  streamlit run app.py
+
+Thêm trang mới (ví dụ Trang 3 - Cập nhật dữ liệu của Đạt): tạo file trong thư mục pages/
+rồi thêm một dòng st.Page(...) vào danh sách TRANG bên dưới.
+"""
 import streamlit as st
-from src.database import QuanLyCSDLTuyenDung
 
-st.set_page_config(
-    page_title="Phân tích Thị trường Tuyển dụng IT",
-    page_icon="📊",
-    layout="wide"
-)
+st.set_page_config(page_title="Phân tích tuyển dụng IT", page_icon="📊", layout="wide")
 
-st.title("📊 Hệ thống Thu thập & Phân tích Thị trường Tuyển dụng CNTT")
-st.markdown("Đồ án môn **Lập trình Python (COMP1804)** — Nhóm thực hiện: **Đạt, My, Xuân, Nhi, Ngọc**.")
+TRANG = [
+    st.Page("pages/1_Dashboard.py", title="Dashboard", icon="📊", default=True),
+    st.Page("pages/2_Quan_ly_viec_lam.py", title="Quản lý việc làm", icon="🗂️"),
+    st.Page("pages/3_Cap_Nhat_Du_Lieu.py", title="Cập nhật dữ liệu", icon="🔄"), 
+]
 
-db = QuanLyCSDLTuyenDung()
-try:
-    tong_tin = db.dem_so_tin()
-finally:
-    db.dong_ket_noi()
-
-st.info(f"💾 Cơ sở dữ liệu hiện đang lưu trữ **{tong_tin:,}** tin tuyển dụng đã qua làm sạch và chuẩn hóa.")
-
-st.markdown("""
-### Chức năng chính của hệ thống
-Chọn trang ở thanh điều hướng bên trái:
-- **1. Dashboard:** Thống kê chỉ số KPI và các biểu đồ tương tác về kỹ năng CNTT, mức lương theo vị trí/cấp bậc và khu vực tuyển dụng.
-- **2. Quản lý việc làm:** Tra cứu, lọc đa điều kiện và thực hiện nghiệp vụ Thêm / Sửa / Xóa tin tuyển dụng.
-- **3. Cập nhật dữ liệu:** Kích hoạt trực tiếp luồng thu thập dữ liệu (Live Pipeline) từ 7 nguồn API/RSS và đồng bộ chống trùng lặp vào cơ sở dữ liệu.
-""")
+st.navigation(TRANG).run()
