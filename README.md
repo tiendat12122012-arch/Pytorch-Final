@@ -113,10 +113,10 @@ Sau khi chạy lệnh, trình duyệt sẽ mở ứng dụng tại địa chỉ 
 | STT | Thành viên | Vai trò & Nhiệm vụ chính | Module phụ trách | Đóng góp |
 | :-: | :--- | :--- | :--- | :-: |
 | 1 | **Nguyễn Tiến Đạt** | Trưởng nhóm; tích hợp toàn bộ hệ thống, xây dựng trang Cập nhật dữ liệu Live Pipeline, quản lý GitHub, triển khai Streamlit Cloud, tổng hợp báo cáo & slide. | `app.py`, `pages/3_Cap_Nhat_Du_Lieu.py`, Deploy & Docs | 20% |
-| 2 | **My** | Thiết kế và lập trình module thu thập dữ liệu đa luồng từ 7 nguồn API/RSS; xử lý làm sạch HTML, tách kỹ năng CNTT và chuẩn hóa lương. | `src/scraper.py`, `src/cleaner.py` | 20% |
-| 3 | **Xuân** | Thiết kế lược đồ cơ sở dữ liệu SQLite, xây dựng lớp quản lý kết nối, nạp chống trùng lặp (Upsert) và các thao tác CRUD. | `src/database.py`, `scripts/table.sql`, `scripts/nap_du_lieu.py` | 20% |
-| 4 | **Nhi** | Xây dựng các hàm thống kê chỉ số thị trường, phân tích kỹ năng/lương/địa điểm và thiết kế hệ thống biểu đồ tương tác Plotly. | `src/analytics.py`, `scripts/test_analytics.py` | 20% |
-| 5 | **Ngọc** | Thiết kế giao diện người dùng Streamlit, xây dựng trang Dashboard phân tích, trang Quản lý việc làm CRUD và bộ lọc dữ liệu. | `pages/1_Dashboard.py`, `pages/2_Quan_ly_viec_lam.py`, `src/common.py` | 20% |
+| 2 | **Lý Ngọc My** | Thiết kế và lập trình module thu thập dữ liệu đa luồng từ 7 nguồn API/RSS; xử lý làm sạch HTML, tách kỹ năng CNTT và chuẩn hóa lương. | `src/scraper.py`, `src/cleaner.py` | 20% |
+| 3 | **Nguyễn Thị Thanh Xuân** | Thiết kế lược đồ cơ sở dữ liệu SQLite, xây dựng lớp quản lý kết nối, nạp chống trùng lặp (Upsert) và các thao tác CRUD. | `src/database.py`, `scripts/table.sql`, `scripts/nap_du_lieu.py` | 20% |
+| 4 | **Phạm Yến Nhi** | Xây dựng các hàm thống kê chỉ số thị trường, phân tích kỹ năng/lương/địa điểm và thiết kế hệ thống biểu đồ tương tác Plotly. | `src/analytics.py`, `scripts/test_analytics.py` | 20% |
+| 5 | **Nguyễn Hoàng Hồng Ngọc** | Thiết kế giao diện người dùng Streamlit, xây dựng trang Dashboard phân tích, trang Quản lý việc làm CRUD và bộ lọc dữ liệu. | `pages/1_Dashboard.py`, `pages/2_Quan_ly_viec_lam.py`, `src/common.py` | 20% |
 | | **Tổng cộng** | **Hoàn thiện trọn vẹn 5 giai đoạn từ Thu thập, Làm sạch, Lưu trữ SQLite, Phân tích đến Giao diện Streamlit & Triển khai Cloud** | **Toàn bộ hệ thống (`Pytorch-Final`)** | **100%** |
 
 ---
