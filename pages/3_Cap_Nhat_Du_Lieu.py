@@ -16,71 +16,66 @@ from src.scraper import (
 from src.cleaner import clean_all_jobs
 from src.database import QuanLyCSDLTuyenDung
 
-st.title("🔄 Cập nhật dữ liệu tuyển dụng trực tiếp (Live Pipeline)")
-st.caption("Luồng xử lý: Thu thập từ API/RSS (scraper.py) ➔ Làm sạch, tách kỹ năng & quy đổi lương (cleaner.py) ➔ Nạp chống trùng lặp (database.py).")
+st.title("🔄 Cập nhật dữ liệu")
 
 # --- 1. TRẠNG THÁI DB HIỆN TẠI ---
 db = QuanLyCSDLTuyenDung()
 try:
     tong_truoc = db.dem_so_tin()
-    tin_moi_nhat = db.xem_danh_sach(limit=5)
+    tin_moi_nhat = db.xem_danh_sach(limit=1)
+    so_nguon = db.conn.execute("SELECT COUNT(DISTINCT source) FROM jobs").fetchone()[0]
 finally:
     db.dong_ket_noi()
 
+ngay_moi_nhat = (tin_moi_nhat[0].get("publication_date") or "")[:10] if tin_moi_nhat else "—"
+
 col1, col2, col3 = st.columns(3)
-col1.metric("Tổng số tin trong CSDL", f"{tong_truoc:,} tin")
-col2.metric("Số nguồn tích hợp", "7 nguồn (6 API + 1 RSS)")
-col3.metric("Cơ chế lưu trữ", "SQLite (Upsert theo ID)")
+col1.metric("Tổng số tin", f"{tong_truoc:,}")
+col2.metric("Nguồn hiện có", f"{so_nguon} nguồn")
+col3.metric("Tin mới nhất", ngay_moi_nhat or "—")
 
 st.divider()
 
-# --- 2. ĐIỀU KHIỂN KÍCH HOẠT PIPELINE ---
-st.subheader("Kích hoạt thu thập dữ liệu mới")
+# --- 2. THU THẬP DỮ LIỆU MỚI ---
+st.subheader("Thu thập dữ liệu mới")
 
 NGUON_MAP = {
-    "Tất cả 7 nguồn (Chạy đa luồng song song)": None,
-    "Remotive (JSON API - Nhanh)": lay_remotive,
-    "Remote OK (JSON API - Giàu tags kỹ năng)": lay_remoteok,
-    "Working Nomads (JSON API)": lay_workingnomads,
-    "Jobicy (JSON API - Có thông tin lương)": lay_jobicy,
-    "Himalayas (JSON API - Có min/max salary)": lay_himalayas,
-    "Arbeitnow (JSON API - Thị trường châu Âu)": lay_arbeitnow,
-    "We Work Remotely (XML / RSS Feed)": lay_weworkremotely,
+    "Tất cả nguồn (7 nguồn)": None,
+    "Remotive": lay_remotive,
+    "Remote OK": lay_remoteok,
+    "Working Nomads": lay_workingnomads,
+    "Jobicy": lay_jobicy,
+    "Himalayas": lay_himalayas,
+    "Arbeitnow": lay_arbeitnow,
+    "We Work Remotely": lay_weworkremotely,
 }
 
-chon_nguon = st.selectbox(
-    "Chọn nguồn thu thập:",
-    list(NGUON_MAP.keys()),
-    help="Khi thuyết trình Demo trực tiếp, nên chọn 1 nguồn đơn lẻ để hoàn tất trong 2–4 giây."
-)
+chon_nguon = st.selectbox("Chọn nguồn dữ liệu", list(NGUON_MAP.keys()))
 
-if st.button("🚀 Bắt đầu cào & Đồng bộ vào CSDL", type="primary", use_container_width=True):
+if st.button("Cập nhật ngay", type="primary"):
     bat_dau = time.time()
 
-    with st.status("Đang thực thi Data Pipeline...", expanded=True) as status:
+    with st.status("Đang cập nhật dữ liệu...", expanded=True) as status:
         try:
-            # BƯỚC 1: CÀO DỮ LIỆU THÔ (scraper.py - My)
-            st.write("⏳ **Bước 1/3:** Đang kết nối và thu thập dữ liệu từ nguồn...")
+            st.write("Đang tải dữ liệu từ nguồn...")
             ham_cao = NGUON_MAP[chon_nguon]
             if ham_cao is None:
                 du_lieu_tho, thong_ke_nguon = thu_thap_tat_ca_nguon()
             else:
                 du_lieu_tho = ham_cao()
-                thong_ke_nguon = {chon_nguon.split(" (")[0]: len(du_lieu_tho)}
+                thong_ke_nguon = {chon_nguon: len(du_lieu_tho)}
 
             if not du_lieu_tho:
-                status.update(label="Không thu thập được bản ghi nào từ nguồn.", state="error")
+                status.update(label="Không có dữ liệu trả về từ nguồn.", state="error")
                 st.stop()
 
-            st.write(f"✅ Thu thập thành công **{len(du_lieu_tho):,}** bản ghi thô.")
+            st.write(f"Đã tải {len(du_lieu_tho):,} bản ghi.")
 
-            # BƯỚC 2: LÀM SẠCH, TÁCH SKILL & CHUẨN HÓA LƯƠNG (cleaner.py - My)
-            st.write("⏳ **Bước 2/3:** Đang loại bỏ HTML, tách kỹ năng CNTT và quy đổi lương USD/VNĐ...")
+            st.write("Đang làm sạch và chuẩn hóa dữ liệu...")
             du_lieu_sach = clean_all_jobs(du_lieu_tho)
-            st.write(f"✅ Chuẩn hóa hoàn tất: **{len(du_lieu_sach):,}** bản ghi hợp lệ (đã lọc trùng trong lô).")
+            st.write(f"Còn {len(du_lieu_sach):,} bản ghi hợp lệ sau khi lọc trùng.")
 
-            # BƯỚC 3: NẠP CHỐNG TRÙNG LẶP VÀO SQLITE (database.py - Xuân)
-            st.write("⏳ **Bước 3/3:** Đang ghi vào cơ sở dữ liệu SQLite (`ON CONFLICT(id) DO UPDATE`)...")
+            st.write("Đang lưu vào cơ sở dữ liệu...")
             db_sync = QuanLyCSDLTuyenDung()
             try:
                 so_xu_ly = db_sync.them_nhieu_tin(du_lieu_sach, ghi_de_neu_trung=True)
@@ -93,31 +88,37 @@ if st.button("🚀 Bắt đầu cào & Đồng bộ vào CSDL", type="primary", 
             so_cap_nhat = max(0, so_xu_ly - so_them_moi)
             thoi_gian = round(time.time() - bat_dau, 2)
 
-            status.update(label=f"Hoàn tất cập nhật sau {thoi_gian} giây!", state="complete", expanded=False)
+            status.update(label=f"Hoàn tất sau {thoi_gian} giây", state="complete", expanded=False)
 
-            # HIỂN THỊ KẾT QUẢ CHI TIẾT
             st.success(
-                f"🎉 Đồng bộ thành công! Tổng CSDL tăng từ **{tong_truoc:,}** lên **{tong_sau:,}** tin "
-                f"(Thêm mới: **{so_them_moi:,}** | Cập nhật tin cũ: **{so_cap_nhat:,}**)."
+                f"Đã cập nhật xong: tổng {tong_sau:,} tin "
+                f"(thêm mới {so_them_moi:,}, cập nhật {so_cap_nhat:,})."
             )
 
-            # Hiển thị thống kê theo từng nguồn nếu chạy tất cả
             if len(thong_ke_nguon) > 1:
-                st.write("**Thống kê số lượng thu thập theo từng nguồn:**")
+                st.write("**Số lượng theo từng nguồn**")
                 df_tk = pd.DataFrame(
-                    [{"Nguồn dữ liệu": k, "Số tin thu thập": v} for k, v in thong_ke_nguon.items()]
+                    [{"Nguồn": k, "Số tin": v} for k, v in thong_ke_nguon.items()]
                 )
                 st.dataframe(df_tk, use_container_width=True, hide_index=True)
 
-            # Xem trước 10 bản ghi vừa chuẩn hóa
-            st.write("**Xem trước 10 bản ghi sau khi qua `cleaner.py`:**")
+            st.write("**Một số tin vừa cập nhật**")
             df_preview = pd.DataFrame(du_lieu_sach[:10])
-            cot_hien_thi = [
-                c for c in ["source", "title", "company_name", "location", "salary_raw", "min_salary_usd", "max_salary_usd", "skills"]
-                if c in df_preview.columns
-            ]
-            st.dataframe(df_preview[cot_hien_thi], use_container_width=True, hide_index=True)
+            cot_hien_thi = {
+                "source": "Nguồn",
+                "title": "Tiêu đề",
+                "company_name": "Công ty",
+                "location": "Địa điểm",
+                "salary_raw": "Lương",
+                "skills": "Kỹ năng",
+            }
+            cot_co = [c for c in cot_hien_thi if c in df_preview.columns]
+            st.dataframe(
+                df_preview[cot_co].rename(columns=cot_hien_thi),
+                use_container_width=True,
+                hide_index=True,
+            )
 
         except Exception as e:
-            status.update(label="Pipeline gặp lỗi khi thực thi!", state="error")
+            status.update(label="Cập nhật thất bại", state="error")
             st.error(f"Chi tiết lỗi: {e}")
