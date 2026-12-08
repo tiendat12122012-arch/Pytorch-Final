@@ -1,4 +1,4 @@
-# 📊 Hệ thống Thu thập, Quản lý và Phân tích Thị trường Tuyển dụng CNTT
+# Hệ thống Thu thập, Quản lý và Phân tích Thị trường Tuyển dụng CNTT
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pytorch-final-4ycooqrwskdyrjbe9okvbh.streamlit.app)
 
@@ -7,14 +7,14 @@
 
 ---
 
-## 🌐 Đường dẫn triển khai trực tuyến (Live Demo)
+## Đường dẫn triển khai trực tuyến (Live Demo)
 
 - **Ứng dụng Web (Streamlit Community Cloud):** [https://pytorch-final-4ycooqrwskdyrjbe9okvbh.streamlit.app](https://pytorch-final-4ycooqrwskdyrjbe9okvbh.streamlit.app)
 - **Mã nguồn (GitHub Repository):** [https://github.com/tiendat12122012-arch/Pytorch-Final](https://github.com/tiendat12122012-arch/Pytorch-Final)
 
 ---
 
-## 🚀 Chức năng chính của hệ thống
+## Chức năng chính của hệ thống
 
 Hệ thống được tổ chức theo luồng xử lý dữ liệu khép kín:  
 `Nguồn dữ liệu (API/RSS)` ➔ `Thu thập (scraper.py)` ➔ `Làm sạch & Chuẩn hóa (cleaner.py)` ➔ `Lưu trữ SQLite (database.py)` ➔ `Phân tích (analytics.py)` ➔ `Ứng dụng Web (Streamlit)`
@@ -39,76 +39,94 @@ Hệ thống được tổ chức theo luồng xử lý dữ liệu khép kín:
 ## 📁 Cấu trúc thư mục dự án
 
 ```text
-Pytorch-Final (CK_PYTHON)/
-├── app.py                        # Điểm vào chính & điều hướng đa trang (st.navigation)
-├── chay_app.bat                  # Script khởi chạy nhanh ứng dụng trên Windows
-├── requirements.txt              # Danh sách thư viện Python phụ thuộc
-├── README.md                     # Tài liệu hướng dẫn dự án
-├── .gitignore                    # Cấu hình bỏ qua file rác (.venv, __pycache__) khi push Git
+Pytorch-Final/
+├── app.py                      # Điểm vào chính & điều hướng đa trang (st.navigation)
+├── chay_app.bat                # Script khởi chạy nhanh ứng dụng trên Windows
+├── requirements.txt            # Danh sách thư viện Python phụ thuộc
+├── README.md                   # Tài liệu hướng dẫn dự án
+├── .gitignore                  # Cấu hình bỏ qua file tạm (.venv, __pycache__) khi push Git
+├── .devcontainer/              # Cấu hình môi trường container phát triển
 ├── .streamlit/
-│   └── config.toml               # Cấu hình giao diện màu sắc Streamlit
+│   └── config.toml             # Cấu hình giao diện và bảng màu Streamlit
 ├── data/
-│   ├── tuyen_dung.db             # Cơ sở dữ liệu SQLite (4.136 bản ghi chuẩn hóa)
-│   ├── du_lieu_tuyen_dung_gop_sach.json  # Dữ liệu mẫu đã làm sạch định dạng JSON
-│   └── du_lieu_tuyen_dung_gop_sach.csv   # Dữ liệu mẫu đã làm sạch định dạng CSV
+│   ├── tuyen_dung.db           # Cơ sở dữ liệu SQLite chính của ứng dụng
+│   ├── dataset_mau.json        # Bộ dữ liệu mẫu (100 bản ghi) định dạng JSON
+│   └── dataset_mau.csv         # Bộ dữ liệu mẫu (100 bản ghi) định dạng CSV
 ├── pages/
-│   ├── 1_Dashboard.py            # Trang 1: Dashboard thống kê & biểu đồ Plotly
-│   ├── 2_Quan_ly_viec_lam.py     # Trang 2: Tìm kiếm & CRUD cơ sở dữ liệu
-│   └── 3_Cap_Nhat_Du_Lieu.py     # Trang 3: Kích hoạt cào dữ liệu Live Pipeline
+│   ├── 1_Dashboard.py          # Trang 1: Dashboard thống kê & biểu đồ Plotly
+│   ├── 2_Quan_ly_viec_lam.py   # Trang 2: Tìm kiếm & CRUD cơ sở dữ liệu
+│   └── 3_Cap_Nhat_Du_Lieu.py   # Trang 3: Kích hoạt cào dữ liệu Live Pipeline
 ├── scripts/
-│   ├── table.sql                 # Lược đồ tạo bảng và chỉ mục SQLite
-│   ├── nap_du_lieu.py            # Script nạp dữ liệu hàng loạt vào CSDL
-|   ├── nap_du_lieu_mau.py        # Script nạp dữ liệu mẫu vào CSDL
-│   ├── test_crud.py              # Kiểm thử các thao tác CRUD
-│   ├── test_analytics.py         # Kiểm thử hàm phân tích dữ liệu
-│   └── test_giao_dien.py         # Kiểm thử dữ liệu hiển thị giao diện
+│   ├── table.sql               # Lược đồ tạo bảng và chỉ mục SQLite
+│   ├── nap_du_lieu.py          # Script nạp dữ liệu hàng loạt từ file JSON/CSV vào CSDL
+│   ├── nap_du_lieu_mau.py      # Script làm sạch và nạp dữ liệu mẫu từ dataset_mau.json
+│   ├── test_crud.py            # Kiểm thử các thao tác CRUD
+│   ├── test_analytics.py       # Kiểm thử hàm phân tích dữ liệu
+│   └── test_giao_dien.py       # Kiểm thử dữ liệu hiển thị giao diện
 └── src/
-    ├── __init__.py               # Khai báo package Python
-    ├── common.py                 # Kết nối CSDL dùng chung & quản lý cache
-    ├── scraper.py                # Module thu thập dữ liệu đa luồng từ 7 nguồn API/RSS
-    ├── cleaner.py                # Module làm sạch HTML, tách kỹ năng & chuẩn hóa lương
-    ├── database.py               # Module quản lý SQLite (CRUD & Upsert)
-    └── analytics.py              # Module tính toán thống kê & dựng biểu đồ Plotly
+    ├── __init__.py             # Khai báo package Python
+    ├── common.py               # Kết nối CSDL dùng chung & quản lý cache
+    ├── scraper.py              # Module thu thập dữ liệu đa luồng từ 7 nguồn API/RSS
+    ├── cleaner.py              # Module làm sạch HTML, tách kỹ năng & chuẩn hóa lương
+    ├── database.py             # Module quản lý SQLite (CRUD & Upsert)
+    └── analytics.py            # Module tính toán thống kê & dựng biểu đồ Plotly
 ```
 
 ---
 
-## 🛠️ Hướng dẫn cài đặt và chạy trên máy cục bộ (Local)
+## Hướng dẫn cài đặt và chạy trên máy cục bộ (Local)
 
 ### Yêu cầu môi trường
 - Python **3.10** trở lên (khuyến nghị Python **3.11**).
 
 ### Các bước thực hiện
 
-Bước 1. **Clone repository về máy:**
+**Bước 1. Clone repository về máy:**
 ```bash
-git clone https://github.com/tiendat12122012-arch/Pytorch-Final.git
+git clone [https://github.com/tiendat12122012-arch/Pytorch-Final.git](https://github.com/tiendat12122012-arch/Pytorch-Final.git)
 cd Pytorch-Final
 ```
 
-Bước 2. **Tạo và kích hoạt môi trường ảo (khuyến nghị):**
+**Bước 2. Tạo và kích hoạt môi trường ảo (khuyến nghị):**
 ```bash
 python -m venv .venv
-# Trên Windows:
+# Trên Windows (PowerShell / CMD):
 .venv\Scripts\activate
 # Trên macOS / Linux:
 source .venv/bin/activate
 ```
 
-Bước 3. **Cài đặt các thư viện cần thiết:**
+**Bước 3. Cài đặt các thư viện cần thiết:**
 ```bash
 pip install -r requirements.txt
 ```
 
-Bước 4. **Khởi chạy ứng dụng Streamlit:**
+**Bước 4. Khởi chạy ứng dụng Streamlit:**
 ```bash
 streamlit run app.py
 ```
-Sau khi chạy lệnh, trình duyệt sẽ mở ứng dụng tại địa chỉ `http://localhost:8501`.
+> **Mẹo trên Windows:** Có thể chạy trực tiếp file `chay_app.bat` để tự động kích hoạt môi trường và mở ứng dụng.  
+> Sau khi khởi chạy, truy cập ứng dụng tại địa chỉ `http://localhost:8501`.
 
 ---
 
-## 👥 Phân công nhiệm vụ nhóm
+## 🧪 Nạp dữ liệu & Kiểm thử hệ thống
+
+Cơ sở dữ liệu `data/tuyen_dung.db` đã được đóng gói sẵn dữ liệu chuẩn hóa. Nếu cần nạp thêm từ bộ dữ liệu mẫu hoặc chạy kiểm thử các module, thực hiện các lệnh sau tại thư mục gốc dự án:
+
+```bash
+# Làm sạch và nạp dữ liệu mẫu (data/dataset_mau.json) vào SQLite:
+python scripts/nap_du_lieu_mau.py
+
+# Chạy kiểm thử CRUD, thống kê và dữ liệu giao diện:
+python scripts/test_crud.py
+python scripts/test_analytics.py
+python scripts/test_giao_dien.py
+```
+
+---
+
+## Phân công nhiệm vụ nhóm
 
 | STT | Thành viên | Vai trò & Nhiệm vụ chính | Module phụ trách | Đóng góp |
 | :-: | :--- | :--- | :--- | :-: |
@@ -121,9 +139,10 @@ Sau khi chạy lệnh, trình duyệt sẽ mở ứng dụng tại địa chỉ 
 
 ---
 
-## 📚 Công nghệ sử dụng
+## Công nghệ sử dụng
+
 - **Ngôn ngữ:** Python 3.11
-- **Giao diện Web:** Streamlit
-- **Thu thập & Xử lý dữ liệu:** `requests`, `beautifulsoup4`, `pandas`, `re`, `concurrent.futures`
+- **Giao diện Web & Triển khai:** Streamlit, Streamlit Community Cloud
+- **Thu thập & Xử lý dữ liệu:** `requests`, `beautifulsoup4`, `pandas`, `re`, `xml.etree.ElementTree`, `concurrent.futures`
 - **Cơ sở dữ liệu:** SQLite (`sqlite3`)
-- **Trực quan hóa:** Plotly (`plotly.express`, `plotly.graph_objects`)
+- **Trực quan hóa dữ liệu:** Plotly (`plotly.express`, `plotly.graph_objects`)
