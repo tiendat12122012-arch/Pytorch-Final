@@ -338,14 +338,21 @@ def clean_job(ban_ghi: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 
 def clean_all_jobs(danh_sach_tho: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Lam sach danh sach tin va loai bo cac ban ghi trung lap theo ID."""
+    """Lam sach danh sach tin va loai bo cac ban ghi trung lap theo ID va URL."""
     ket_qua = []
     da_co_id = set()
+    da_co_url = set()
     for item in danh_sach_tho:
         tin_sach = clean_job(item)
-        if tin_sach and tin_sach["id"] not in da_co_id:
-            da_co_id.add(tin_sach["id"])
-            ket_qua.append(tin_sach)
+        if not tin_sach:
+            continue
+        job_id = tin_sach["id"]
+        job_url = tin_sach.get("url") or ""
+        if job_id in da_co_id or job_url in da_co_url:
+            continue
+        da_co_id.add(job_id)
+        da_co_url.add(job_url)
+        ket_qua.append(tin_sach)
     return ket_qua
 
 

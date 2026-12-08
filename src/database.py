@@ -218,17 +218,95 @@ class QuanLyCSDLTuyenDung:
         with self.conn:
             self.conn.executescript(sql)
 
+    def _chuan_bi_upsert(self, cac_dong: list[dict]) -> list[dict]:
+        """Loại bỏ trùng lặp ID/URL trong lô và khớp ID cũ nếu URL đã tồn tại trong CSDL."""
+        # 1. Lọc trùng trong lô (giữ bản ghi sau cùng nếu trùng ID hoặc URL)
+        da_loc: list[dict] = []
+        vi_tri_id: dict[str, int] = {}
+        vi_tri_url: dict[str, int] = {}
+        for dong in cac_dong:
+            d = dict(dong)
+            row_id = d["id"]
+            row_url = d["url"]
+            if row_id in vi_tri_id:
+                idx = vi_tri_id[row_id]
+                old_url = da_loc[idx]["url"]
+                if old_url != row_url and row_url in vi_tri_url:
+                    continue
+                vi_tri_url.pop(old_url, None)
+                da_loc[idx] = d
+                vi_tri_url[row_url] = idx
+            elif row_url in vi_tri_url:
+                idx = vi_tri_url[row_url]
+                old_id = da_loc[idx]["id"]
+                vi_tri_id.pop(old_id, None)
+                d["id"] = old_id
+                da_loc[idx] = d
+                vi_tri_id[old_id] = idx
+            else:
+                idx = len(da_loc)
+                da_loc.append(d)
+                vi_tri_id[row_id] = idx
+                vi_tri_url[row_url] = idx
+
+        # 2. Đối chiếu với CSDL hiện có để tránh lỗi UNIQUE constraint failed: jobs.url
+        id_to_url: dict[str, str] = {}
+        url_to_id: dict[str, str] = {}
+        for existing_id, existing_url in self.conn.execute("SELECT id, url FROM jobs"):
+            id_to_url[existing_id] = existing_url
+            url_to_id[existing_url] = existing_id
+
+        ket_qua: list[dict] = []
+        pos_by_id: dict[str, int] = {}
+        for d in da_loc:
+            row_id = d["id"]
+            row_url = d["url"]
+            existing_id = url_to_id.get(row_url)
+
+            if existing_id is not None and existing_id != row_id:
+                if row_id not in id_to_url and existing_id not in pos_by_id:
+                    # URL đã tồn tại dưới ID khác (ví dụ dữ liệu cũ có prefix nguồn) -> giữ ID cũ để cập nhật
+                    d["id"] = existing_id
+                    row_id = existing_id
+                else:
+                    # row_id đã tồn tại với URL khác, đồng thời row_url thuộc về existing_id
+                    if existing_id in id_to_url:
+                        self.conn.execute("DELETE FROM jobs WHERE id = ?", (existing_id,))
+                        old_url_of_existing = id_to_url.pop(existing_id, None)
+                        if old_url_of_existing is not None:
+                            url_to_id.pop(old_url_of_existing, None)
+
+            if row_id in pos_by_id:
+                idx = pos_by_id[row_id]
+                prev_url = ket_qua[idx]["url"]
+                if prev_url != row_url:
+                    url_to_id.pop(prev_url, None)
+                ket_qua[idx] = d
+            else:
+                pos_by_id[row_id] = len(ket_qua)
+                ket_qua.append(d)
+
+            old_url = id_to_url.get(row_id)
+            if old_url is not None and old_url != row_url:
+                url_to_id.pop(old_url, None)
+            id_to_url[row_id] = row_url
+            url_to_id[row_url] = row_id
+
+        return ket_qua
+
     # 1. THÊM
     def them_tin(self, ban_ghi: dict, ghi_de_neu_trung: bool = False) -> bool:
         dong = _chuan_hoa_dong(chuyen_doi_tu_cleaner(ban_ghi))
         dau_hoi = ", ".join(["?"] * len(DANH_SACH_COT))
         cac_cot = ", ".join(DANH_SACH_COT)
-        if ghi_de_neu_trung:
-            gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_DUOC_SUA)
-            sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi}) ON CONFLICT(id) DO UPDATE SET {gan_lai}"
-        else:
-            sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
         with self.conn:
+            if ghi_de_neu_trung:
+                cac_dong = self._chuan_bi_upsert([dong])
+                dong = cac_dong[0]
+                gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_DUOC_SUA)
+                sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi}) ON CONFLICT(id) DO UPDATE SET {gan_lai}"
+            else:
+                sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
             self.conn.execute(sql, [dong[c] for c in DANH_SACH_COT])
         return True
 
@@ -236,13 +314,14 @@ class QuanLyCSDLTuyenDung:
         cac_dong = [_chuan_hoa_dong(chuyen_doi_tu_cleaner(tin)) for tin in danh_sach_tin]
         dau_hoi = ", ".join(["?"] * len(DANH_SACH_COT))
         cac_cot = ", ".join(DANH_SACH_COT)
-        if ghi_de_neu_trung:
-            gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_DUOC_SUA)
-            sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi}) ON CONFLICT(id) DO UPDATE SET {gan_lai}"
-        else:
-            sql = f"INSERT OR IGNORE INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
-        du_lieu = [[d[c] for c in DANH_SACH_COT] for d in cac_dong]
         with self.conn:
+            if ghi_de_neu_trung:
+                cac_dong = self._chuan_bi_upsert(cac_dong)
+                gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_DUOC_SUA)
+                sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi}) ON CONFLICT(id) DO UPDATE SET {gan_lai}"
+            else:
+                sql = f"INSERT OR IGNORE INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
+            du_lieu = [[d[c] for c in DANH_SACH_COT] for d in cac_dong]
             self.conn.executemany(sql, du_lieu)
         return len(du_lieu)
 
