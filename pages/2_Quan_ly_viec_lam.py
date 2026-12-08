@@ -27,7 +27,7 @@ st.session_state.setdefault("phien_them", 0)
 # ------------------------------------------------------------------ tiện ích
 def gia_tri_khac_nhau(db, cot):
     return [r[0] for r in db.conn.execute(
-        f"SELECT DISTINCT {cot} FROM jobs WHERE {cot} IS NOT NULL AND {cot} != '' ORDER BY 1")]
+        f"SELECT DISTINCT {cot} FROM v_jobs_full WHERE {cot} IS NOT NULL AND {cot} != '' ORDER BY 1")]
 
 
 def hop_nhat(co_san, mac_dinh):

@@ -22,7 +22,11 @@ def doc_du_lieu(duongDan=THU_MUC.parent / 'data' / 'tuyen_dung.db'):
         raise FileNotFoundError(duongDan)
     if duongDan.suffix.lower() in {'.db', '.sqlite', '.sqlite3'}:
         with closing(sqlite3.connect(duongDan.as_uri() + '?mode=ro', uri=True)) as db:
-            duLieu = pd.read_sql_query('SELECT * FROM jobs', db)
+            co_view = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='view' AND name='v_jobs_full'"
+            ).fetchone()
+            bang_doc = 'v_jobs_full' if co_view else 'jobs'
+            duLieu = pd.read_sql_query(f'SELECT * FROM {bang_doc}', db)
     elif duongDan.suffix.lower() == '.json':
         duLieu = pd.read_json(duongDan, convert_dates=False)
     elif duongDan.suffix.lower() == '.csv':

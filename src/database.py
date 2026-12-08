@@ -3,6 +3,29 @@ import sqlite3
 from pathlib import Path
 
 DB_MAC_DINH = Path(__file__).resolve().parent.parent / "data" / "tuyen_dung.db"
+SCHEMA_SQL_MAC_DINH = Path(__file__).resolve().parent.parent / "scripts" / "table.sql"
+COT_BANG_JOBS = [
+    "id",
+    "source_id",
+    "category_id",
+    "title",
+    "company_name",
+    "job_type",
+    "publication_date",
+    "publication_year",
+    "publication_month",
+    "candidate_required_location",
+    "is_worldwide",
+    "is_remote",
+    "salary_raw",
+    "salary_min",
+    "salary_max",
+    "salary_currency",
+    "salary_period",
+    "co_cong_bo_luong",
+    "url",
+]
+COT_JOBS_DUOC_SUA = [c for c in COT_BANG_JOBS if c != "id"]
 DANH_SACH_COT = [
     "id",
     "source",
@@ -181,42 +204,123 @@ class QuanLyCSDLTuyenDung:
         self.duong_dan_db.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.duong_dan_db)
         self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON;")
         self.tao_bang()
 
     def tao_bang(self):
-        sql = """
-        CREATE TABLE IF NOT EXISTS jobs (
-            id TEXT PRIMARY KEY,
-            source TEXT NOT NULL,
-            title TEXT NOT NULL,
-            company_name TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT 'Unknown',
-            category_group TEXT NOT NULL DEFAULT 'Other',
-            job_type TEXT NOT NULL DEFAULT 'Unknown',
-            publication_date TEXT,
-            candidate_required_location TEXT,
-            locations TEXT NOT NULL DEFAULT 'Unknown',
-            is_worldwide INTEGER NOT NULL DEFAULT 0,
-            is_remote INTEGER NOT NULL DEFAULT 0,
-            salary_raw TEXT,
-            salary_min REAL,
-            salary_max REAL,
-            salary_currency TEXT,
-            salary_period TEXT,
-            co_cong_bo_luong INTEGER NOT NULL DEFAULT 0,
-            tags TEXT,
-            so_tag INTEGER NOT NULL DEFAULT 0,
-            url TEXT NOT NULL UNIQUE,
-            publication_year INTEGER,
-            publication_month INTEGER
-        );
-        CREATE INDEX IF NOT EXISTS idx_jobs_source ON jobs(source);
-        CREATE INDEX IF NOT EXISTS idx_jobs_category_group ON jobs(category_group);
-        CREATE INDEX IF NOT EXISTS idx_jobs_job_type ON jobs(job_type);
-        CREATE INDEX IF NOT EXISTS idx_jobs_salary_max ON jobs(salary_max);
-        """
+        # Nếu DB đang ở dạng 1 bảng phẳng cũ (chưa có cột source_id), tự động chuyển đổi sang 7 bảng
+        da_co_jobs = self.conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'jobs'"
+        ).fetchone()
+        du_lieu_cu = []
+        if da_co_jobs:
+            cot_hien_tai = {r["name"] for r in self.conn.execute("PRAGMA table_info(jobs)")}
+            if "source_id" not in cot_hien_tai:
+                du_lieu_cu = [dict(r) for r in self.conn.execute("SELECT * FROM jobs")]
+                with self.conn:
+                    self.conn.execute("DROP TABLE jobs")
+
+        sql_schema = SCHEMA_SQL_MAC_DINH.read_text(encoding="utf-8")
         with self.conn:
-            self.conn.executescript(sql)
+            self.conn.executescript(sql_schema)
+
+        if du_lieu_cu:
+            self.them_nhieu_tin(du_lieu_cu, ghi_de_neu_trung=True)
+
+    @staticmethod
+    def _tach_danh_sach(chuoi: str | None) -> list[str]:
+        if not chuoi:
+            return []
+        ket_qua = []
+        da_co = set()
+        for x in str(chuoi).split("|"):
+            val = x.strip()
+            if val and val not in da_co:
+                da_co.add(val)
+                ket_qua.append(val)
+        return ket_qua
+
+    def _lay_hoac_tao_source_id(self, source_name: str, cache: dict[str, int] | None = None) -> int:
+        ten = (source_name or "Unknown").strip() or "Unknown"
+        if cache is not None and ten in cache:
+            return cache[ten]
+        loai = "RSS" if "we work remotely" in ten.lower() else ("Manual" if ten.lower() == "manual" else "API")
+        self.conn.execute(
+            "INSERT OR IGNORE INTO sources (source_name, source_type) VALUES (?, ?)",
+            (ten, loai),
+        )
+        row = self.conn.execute(
+            "SELECT source_id FROM sources WHERE source_name = ?",
+            (ten,),
+        ).fetchone()
+        sid = int(row["source_id"])
+        if cache is not None:
+            cache[ten] = sid
+        return sid
+
+    def _lay_hoac_tao_category_id(
+        self, category_name: str, category_group: str, cache: dict[tuple[str, str], int] | None = None
+    ) -> int:
+        cat = (category_name or "Unknown").strip() or "Unknown"
+        grp = (category_group or "Other").strip() or "Other"
+        key = (cat, grp)
+        if cache is not None and key in cache:
+            return cache[key]
+        self.conn.execute(
+            "INSERT OR IGNORE INTO categories (category_name, category_group) VALUES (?, ?)",
+            (cat, grp),
+        )
+        row = self.conn.execute(
+            "SELECT category_id FROM categories WHERE category_name = ? AND category_group = ?",
+            (cat, grp),
+        ).fetchone()
+        cid = int(row["category_id"])
+        if cache is not None:
+            cache[key] = cid
+        return cid
+
+    def _dong_bo_skills_va_locations(
+        self,
+        job_id: str,
+        tags_str: str | None,
+        locations_str: str | None,
+        skill_cache: dict[str, int] | None = None,
+        loc_cache: dict[str, int] | None = None,
+    ):
+        self.conn.execute("DELETE FROM job_skills WHERE job_id = ?", (job_id,))
+        for skill in self._tach_danh_sach(tags_str):
+            if skill_cache is not None and skill in skill_cache:
+                sk_id = skill_cache[skill]
+            else:
+                self.conn.execute("INSERT OR IGNORE INTO skills (skill_name) VALUES (?)", (skill,))
+                sk_id = int(
+                    self.conn.execute("SELECT skill_id FROM skills WHERE skill_name = ?", (skill,)).fetchone()["skill_id"]
+                )
+                if skill_cache is not None:
+                    skill_cache[skill] = sk_id
+            self.conn.execute(
+                "INSERT OR IGNORE INTO job_skills (job_id, skill_id) VALUES (?, ?)",
+                (job_id, sk_id),
+            )
+
+        self.conn.execute("DELETE FROM job_locations WHERE job_id = ?", (job_id,))
+        cac_dia_diem = self._tach_danh_sach(locations_str) or ["Unknown"]
+        for loc in cac_dia_diem:
+            if loc_cache is not None and loc in loc_cache:
+                loc_id = loc_cache[loc]
+            else:
+                self.conn.execute("INSERT OR IGNORE INTO locations (location_name) VALUES (?)", (loc,))
+                loc_id = int(
+                    self.conn.execute(
+                        "SELECT location_id FROM locations WHERE location_name = ?", (loc,)
+                    ).fetchone()["location_id"]
+                )
+                if loc_cache is not None:
+                    loc_cache[loc] = loc_id
+            self.conn.execute(
+                "INSERT OR IGNORE INTO job_locations (job_id, location_id) VALUES (?, ?)",
+                (job_id, loc_id),
+            )
 
     def _chuan_bi_upsert(self, cac_dong: list[dict]) -> list[dict]:
         """Loại bỏ trùng lặp ID/URL trong lô và khớp ID cũ nếu URL đã tồn tại trong CSDL."""
@@ -294,45 +398,78 @@ class QuanLyCSDLTuyenDung:
 
         return ket_qua
 
+    def _chuan_bi_dong_jobs(
+        self,
+        dong: dict,
+        source_cache: dict[str, int] | None = None,
+        cat_cache: dict[tuple[str, str], int] | None = None,
+    ) -> dict:
+        row = dict(dong)
+        row["source_id"] = self._lay_hoac_tao_source_id(row.get("source"), source_cache)
+        row["category_id"] = self._lay_hoac_tao_category_id(
+            row.get("category"), row.get("category_group"), cat_cache
+        )
+        return row
+
     # 1. THÊM
     def them_tin(self, ban_ghi: dict, ghi_de_neu_trung: bool = False) -> bool:
         dong = _chuan_hoa_dong(chuyen_doi_tu_cleaner(ban_ghi))
-        dau_hoi = ", ".join(["?"] * len(DANH_SACH_COT))
-        cac_cot = ", ".join(DANH_SACH_COT)
+        dau_hoi = ", ".join(["?"] * len(COT_BANG_JOBS))
+        cac_cot = ", ".join(COT_BANG_JOBS)
         with self.conn:
             if ghi_de_neu_trung:
-                cac_dong = self._chuan_bi_upsert([dong])
-                dong = cac_dong[0]
-                gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_DUOC_SUA)
+                dong = self._chuan_bi_upsert([dong])[0]
+                gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_JOBS_DUOC_SUA)
                 sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi}) ON CONFLICT(id) DO UPDATE SET {gan_lai}"
             else:
                 sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
-            self.conn.execute(sql, [dong[c] for c in DANH_SACH_COT])
+            row_jobs = self._chuan_bi_dong_jobs(dong)
+            self.conn.execute(sql, [row_jobs[c] for c in COT_BANG_JOBS])
+            self._dong_bo_skills_va_locations(dong["id"], dong.get("tags"), dong.get("locations"))
         return True
 
     def them_nhieu_tin(self, danh_sach_tin: list[dict], ghi_de_neu_trung: bool = True) -> int:
         cac_dong = [_chuan_hoa_dong(chuyen_doi_tu_cleaner(tin)) for tin in danh_sach_tin]
-        dau_hoi = ", ".join(["?"] * len(DANH_SACH_COT))
-        cac_cot = ", ".join(DANH_SACH_COT)
+        dau_hoi = ", ".join(["?"] * len(COT_BANG_JOBS))
+        cac_cot = ", ".join(COT_BANG_JOBS)
+        source_cache: dict[str, int] = {}
+        cat_cache: dict[tuple[str, str], int] = {}
+        skill_cache: dict[str, int] = {}
+        loc_cache: dict[str, int] = {}
+
         with self.conn:
             if ghi_de_neu_trung:
                 cac_dong = self._chuan_bi_upsert(cac_dong)
-                gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_DUOC_SUA)
+                gan_lai = ", ".join(f"{c} = excluded.{c}" for c in COT_JOBS_DUOC_SUA)
                 sql = f"INSERT INTO jobs ({cac_cot}) VALUES ({dau_hoi}) ON CONFLICT(id) DO UPDATE SET {gan_lai}"
-            else:
-                sql = f"INSERT OR IGNORE INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
-            du_lieu = [[d[c] for c in DANH_SACH_COT] for d in cac_dong]
-            self.conn.executemany(sql, du_lieu)
-        return len(du_lieu)
+                cac_dong_jobs = [self._chuan_bi_dong_jobs(d, source_cache, cat_cache) for d in cac_dong]
+                self.conn.executemany(sql, [[r[c] for c in COT_BANG_JOBS] for r in cac_dong_jobs])
+                for d in cac_dong:
+                    self._dong_bo_skills_va_locations(
+                        d["id"], d.get("tags"), d.get("locations"), skill_cache, loc_cache
+                    )
+                return len(cac_dong)
+
+            sql = f"INSERT OR IGNORE INTO jobs ({cac_cot}) VALUES ({dau_hoi})"
+            da_them = 0
+            for d in cac_dong:
+                r = self._chuan_bi_dong_jobs(d, source_cache, cat_cache)
+                cur = self.conn.execute(sql, [r[c] for c in COT_BANG_JOBS])
+                if cur.rowcount > 0:
+                    da_them += 1
+                    self._dong_bo_skills_va_locations(
+                        d["id"], d.get("tags"), d.get("locations"), skill_cache, loc_cache
+                    )
+        return da_them
 
     # 2. XEM
     def xem_theo_id(self, job_id: str) -> dict | None:
-        cur = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,))
+        cur = self.conn.execute("SELECT * FROM v_jobs_full WHERE id = ?", (job_id,))
         row = cur.fetchone()
         return _dinh_dang_ket_qua(row) if row else None
 
     def xem_danh_sach(self, limit: int = 20, offset: int = 0) -> list[dict]:
-        sql = "SELECT * FROM jobs ORDER BY (publication_date IS NULL) ASC, publication_date DESC, id ASC LIMIT ? OFFSET ?"
+        sql = "SELECT * FROM v_jobs_full ORDER BY (publication_date IS NULL) ASC, publication_date DESC, id ASC LIMIT ? OFFSET ?"
         cur = self.conn.execute(sql, (limit, offset))
         return [_dinh_dang_ket_qua(r) for r in cur.fetchall()]
 
@@ -346,12 +483,34 @@ class QuanLyCSDLTuyenDung:
         cap_nhat = {k: v for k, v in thong_tin_moi.items() if k in COT_DUOC_SUA}
         if not cap_nhat:
             return False
+        hien_tai = self.xem_theo_id(job_id)
+        if not hien_tai:
+            return False
+
         mau = _chuan_hoa_dong({"id": job_id, **cap_nhat})
-        set_sql = ", ".join(f"{cot} = ?" for cot in cap_nhat)
-        tham_so = [mau[cot] for cot in cap_nhat] + [job_id]
+        cot_update: dict[str, object] = {}
+        for cot in cap_nhat:
+            if cot in COT_JOBS_DUOC_SUA:
+                cot_update[cot] = mau[cot]
+
         with self.conn:
-            cur = self.conn.execute(f"UPDATE jobs SET {set_sql} WHERE id = ?", tham_so)
-        return cur.rowcount > 0
+            if "source" in cap_nhat:
+                cot_update["source_id"] = self._lay_hoac_tao_source_id(mau["source"])
+            if "category" in cap_nhat or "category_group" in cap_nhat:
+                cat_val = mau["category"] if "category" in cap_nhat else hien_tai["category"]
+                grp_val = mau["category_group"] if "category_group" in cap_nhat else hien_tai["category_group"]
+                cot_update["category_id"] = self._lay_hoac_tao_category_id(cat_val, grp_val)
+
+            if cot_update:
+                set_sql = ", ".join(f"{cot} = ?" for cot in cot_update)
+                tham_so = list(cot_update.values()) + [job_id]
+                self.conn.execute(f"UPDATE jobs SET {set_sql} WHERE id = ?", tham_so)
+
+            if "tags" in cap_nhat or "locations" in cap_nhat:
+                tags_val = mau["tags"] if "tags" in cap_nhat else hien_tai["tags"]
+                locs_val = mau["locations"] if "locations" in cap_nhat else hien_tai["locations"]
+                self._dong_bo_skills_va_locations(job_id, tags_val, locs_val)
+        return True
 
     # 4. XÓA
     def xoa_tin(self, job_id: str) -> bool:
@@ -435,7 +594,7 @@ class QuanLyCSDLTuyenDung:
         cot_sx = sap_xep_theo if sap_xep_theo in cot_hop_le else "publication_date"
         chieu = "DESC" if giam_dan else "ASC"
 
-        sql = f"SELECT * FROM jobs {where_sql} ORDER BY ({cot_sx} IS NULL) ASC, {cot_sx} {chieu}, id ASC LIMIT ?"
+        sql = f"SELECT * FROM v_jobs_full {where_sql} ORDER BY ({cot_sx} IS NULL) ASC, {cot_sx} {chieu}, id ASC LIMIT ?"
         tham_so.append(limit)
         cur = self.conn.execute(sql, tham_so)
         return [_dinh_dang_ket_qua(r) for r in cur.fetchall()]
