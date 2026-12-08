@@ -7,28 +7,28 @@
 
 ---
 
-## Đường dẫn triển khai trực tuyến (Live Demo)
+## 1. Đường dẫn triển khai trực tuyến (Live Demo)
 
 - **Ứng dụng Web (Streamlit Community Cloud):** [https://pytorch-final-4ycooqrwskdyrjbe9okvbh.streamlit.app](https://pytorch-final-4ycooqrwskdyrjbe9okvbh.streamlit.app)
 - **Mã nguồn (GitHub Repository):** [https://github.com/tiendat12122012-arch/Pytorch-Final](https://github.com/tiendat12122012-arch/Pytorch-Final)
 
 ---
 
-## Chức năng chính của hệ thống
+## 2. Chức năng chính của hệ thống
 
 Hệ thống được tổ chức theo luồng xử lý dữ liệu khép kín:  
 `Nguồn dữ liệu (API/RSS)` ➔ `Thu thập (scraper.py)` ➔ `Làm sạch & Chuẩn hóa (cleaner.py)` ➔ `Lưu trữ SQLite (database.py)` ➔ `Phân tích (analytics.py)` ➔ `Ứng dụng Web (Streamlit)`
 
-### 1. 📊 Dashboard Phân tích Thị trường (`pages/1_Dashboard.py`)
+### a. 📊 Dashboard Phân tích Thị trường (`pages/1_Dashboard.py`)
 - Hiển thị các chỉ số tổng quan (KPI Cards): tổng số tin tuyển dụng (**4.136+ tin**), mức lương trung bình (USD/năm), kỹ năng có nhu cầu cao nhất và thị trường tuyển dụng sôi động nhất.
 - Bộ lọc tương tác đa chiều theo nhóm vị trí CNTT, kỹ năng chuyên môn, địa điểm và nguồn dữ liệu.
 - Hệ thống biểu đồ tương tác **Plotly**: Top kỹ năng phổ biến, phân bố mức lương theo cấp bậc/vị trí, cơ cấu địa điểm tuyển dụng và so sánh nguồn tin.
 
-### 2. 🗂️ Quản lý Việc làm CRUD (`pages/2_Quan_ly_viec_lam.py`)
+### b. 🗂️ Quản lý Việc làm CRUD (`pages/2_Quan_ly_viec_lam.py`)
 - Tra cứu, tìm kiếm theo từ khóa (tiêu đề, công ty, kỹ năng) và phân trang danh sách tin tuyển dụng từ SQLite.
 - Hỗ trợ đầy đủ các thao tác cơ sở dữ liệu: **Thêm mới tin tuyển dụng**, **Xem chi tiết**, **Cập nhật/Chỉnh sửa thông tin** và **Xóa bản ghi**.
 
-### 3. 🔄 Cập nhật Dữ liệu Trực tiếp — Live Pipeline (`pages/3_Cap_Nhat_Du_Lieu.py`)
+### c. 🔄 Cập nhật Dữ liệu Trực tiếp — Live Pipeline (`pages/3_Cap_Nhat_Du_Lieu.py`)
 - Cho phép kích hoạt thu thập dữ liệu thời gian thực từ **7 nguồn tuyển dụng công khai** (chọn từng nguồn đơn lẻ hoặc chạy đa luồng tất cả 7 nguồn):
   - **6 JSON REST API:** Remotive, Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow.
   - **1 XML / RSS Feed:** We Work Remotely.
@@ -36,7 +36,7 @@ Hệ thống được tổ chức theo luồng xử lý dữ liệu khép kín:
 
 ---
 
-## 📁 Cấu trúc thư mục dự án
+## 3. Cấu trúc thư mục dự án
 
 ```text
 Pytorch-Final/
@@ -74,12 +74,12 @@ Pytorch-Final/
 
 ---
 
-## Hướng dẫn cài đặt và chạy trên máy cục bộ (Local)
+## 4. Hướng dẫn cài đặt và chạy trên máy cục bộ (Local)
 
-### Yêu cầu môi trường
+### a. Yêu cầu môi trường
 - Python **3.10** trở lên (khuyến nghị Python **3.11**).
 
-### Các bước thực hiện
+### b. Các bước thực hiện
 
 **Bước 1. Clone repository về máy:**
 ```bash
@@ -110,7 +110,7 @@ streamlit run app.py
 
 ---
 
-## 🧪 Nạp dữ liệu & Kiểm thử hệ thống
+## 5. Nạp dữ liệu & Kiểm thử hệ thống
 
 Cơ sở dữ liệu `data/tuyen_dung.db` đã được đóng gói sẵn dữ liệu chuẩn hóa. Nếu cần nạp thêm từ bộ dữ liệu mẫu hoặc chạy kiểm thử các module, thực hiện các lệnh sau tại thư mục gốc dự án:
 
@@ -126,7 +126,7 @@ python scripts/test_giao_dien.py
 
 ---
 
-## Phân công nhiệm vụ nhóm
+## 6. Phân công nhiệm vụ nhóm
 
 | STT | Thành viên | Vai trò & Nhiệm vụ chính | Module phụ trách | Đóng góp |
 | :-: | :--- | :--- | :--- | :-: |
@@ -139,7 +139,7 @@ python scripts/test_giao_dien.py
 
 ---
 
-## Công nghệ sử dụng
+## 7. Công nghệ sử dụng
 
 - **Ngôn ngữ:** Python 3.11
 - **Giao diện Web & Triển khai:** Streamlit, Streamlit Community Cloud
